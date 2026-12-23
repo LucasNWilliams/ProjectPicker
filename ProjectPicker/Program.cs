@@ -1,4 +1,10 @@
-﻿using System.Text.RegularExpressions;
+﻿/* Notes
+ *  Could make the random picker and editing separate classes to simplify this file
+ *  Could add notes to a project at some point instead of having to write comments here
+ *      Maybe use like csv or something idk
+ */
+
+using System.Text.RegularExpressions;
 
 string projectFolder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".."));
 Directory.SetCurrentDirectory(projectFolder);
@@ -12,6 +18,8 @@ try
 }
 catch
 {
+    Console.WriteLine($"Could not find file: {PROJECTS_FILE}");
+    Console.WriteLine($"Creating {PROJECTS_FILE}...");
     Directory.CreateDirectory("Saves");
     File.Create(PROJECTS_FILE);
     projects = [];
@@ -152,7 +160,13 @@ void EditProjects()
 
 void ViewAllProjects(bool orderedList = false)
 {
-    Console.WriteLine("0. Back\n");
+    Console.WriteLine();
+    
+    if (orderedList)
+    {
+        Console.WriteLine("0. Back\n");
+    }
+    
     for (int i = 0; i < projects.Count; i++)
     {
         string beginning = orderedList ? $"{i + 1}." : "-";

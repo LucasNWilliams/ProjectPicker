@@ -2,6 +2,7 @@
  *  Could make the random picker and editing separate classes to simplify this file
  *  Could add notes to a project at some point instead of having to write comments here
  *      Maybe use like csv or something idk
+ *  Weight random options based off of how many times they've been worked on
  */
 
 using System.Text.RegularExpressions;

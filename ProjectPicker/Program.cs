@@ -1,44 +1,40 @@
-﻿/* Notes
+/* Notes
  *  Could make the random picker and editing separate classes to simplify this file
  *  Could add notes to a project at some point instead of having to write comments here
- *      Maybe use like csv or something idk
+ *      Maybe use like csv or something IDK
  *  Weight random options based off of how many times they've been worked on
  */
 
 using System.Text.RegularExpressions;
+using ProjectPicker;
 
 string projectFolder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".."));
 Directory.SetCurrentDirectory(projectFolder);
 
-const string PROJECTS_FILE = "Saves/projects.txt";
+const string PROJECT_DIRECTORY = "Saves";
+const string PROJECTS_FILE_PATH = $"{PROJECT_DIRECTORY}/projects_test.txt";
 
-List<string> projects;
+List<string> projects = FileHandling.TryReadAllLines(PROJECTS_FILE_PATH);;
+
 try
 {
-    projects = File.ReadAllLines(PROJECTS_FILE).ToList();
+    projects = FileHandling.TryReadAllLines(PROJECTS_FILE_PATH);
 }
 catch
 {
-    Console.WriteLine($"Could not find file: {PROJECTS_FILE}");
-    Console.WriteLine($"Creating {PROJECTS_FILE}...");
-    Directory.CreateDirectory("Saves");
-    File.Create(PROJECTS_FILE);
-    projects = [];
+    Console.WriteLine("Could not access prior saves or create a new save. Exiting...");
+    Exit();
 }
-
-// var projects = new List<string> { "Game", "Music", "Video", "Art" };
-
 var rng = new Random();
 
-
-Options selectedOption = Options.None;
+Options? selectedOption = null;
 
 do
 {
     string[] optionNames = Enum.GetNames<Options>();
-    for(int i = 0; i < optionNames.Length - 1; i++)
+    for(int i = 0; i < optionNames.Length; i++)
     {
-        Console.WriteLine($"{i}. {ParsePascalCase(optionNames[i + 1])}");
+        Console.WriteLine($"{i}. {ParsePascalCase(optionNames[i])}");
     }
     Console.Write("Choose a function: ");
     string response = Console.ReadLine() ?? "";
@@ -70,7 +66,7 @@ do
             continue;
         default:
             Console.WriteLine();
-            Console.WriteLine("Please enter a number between 1 and " + (Enum.GetNames<Options>().Length - 2));
+            Console.WriteLine("Please enter a number between 1 and " + (Enum.GetNames<Options>().Length - 1));
             continue;
     }
 
@@ -78,8 +74,7 @@ do
 
 } while (selectedOption != Options.Exit);
 
-Console.WriteLine("Done!");
-return;
+Exit();
 
 string ParsePascalCase(string pascalCase)
 {
@@ -97,13 +92,29 @@ void ChooseProject()
     else
     {
         AddProject();
-        File.WriteAllLines(PROJECTS_FILE, projects);
+        File.WriteAllLines(PROJECTS_FILE_PATH, projects);
     }
 }
 
 string PickRandomProject()
 {
     return projects[rng.Next(0, projects.Count)];
+}
+
+void ViewAllProjects(bool orderedList = false)
+{
+    Console.WriteLine();
+    
+    if (orderedList)
+    {
+        Console.WriteLine("0. Back\n");
+    }
+    
+    for (int i = 0; i < projects.Count; i++)
+    {
+        string beginning = orderedList ? $"{i + 1}." : "-";
+        Console.WriteLine($"{beginning} {projects[i]}");
+    }
 }
 
 void EditProjects()
@@ -154,25 +165,9 @@ void EditProjects()
                 break;
         }
         
-        File.WriteAllLines(PROJECTS_FILE, projects);
+        File.WriteAllLines(PROJECTS_FILE_PATH, projects);
     } while (editOption != 0);
     
-}
-
-void ViewAllProjects(bool orderedList = false)
-{
-    Console.WriteLine();
-    
-    if (orderedList)
-    {
-        Console.WriteLine("0. Back\n");
-    }
-    
-    for (int i = 0; i < projects.Count; i++)
-    {
-        string beginning = orderedList ? $"{i + 1}." : "-";
-        Console.WriteLine($"{beginning} {projects[i]}");
-    }
 }
 
 void AddProject()
@@ -273,9 +268,14 @@ void DeleteProject()
     projects.RemoveAt(projectIndex);
 }
 
+void Exit()
+{
+    Console.WriteLine("Done!");
+    Environment.Exit(1);
+}
+
 enum Options
 {
-    None,
     Exit,
     ChooseProject,
     EditProjects,

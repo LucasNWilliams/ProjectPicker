@@ -1,10 +1,12 @@
 /* Notes
- *  Could make the random picker and editing separate classes to simplify this file
- *  Could add notes to a project at some point instead of having to write comments here
- *      Maybe use like csv or something IDK
- *  Weight random options based off of how many times they've been worked on
+ *  Could make the random picker and editing separate classes to simplify this file.
+ *  Could add notes to a project at some point instead of having to write comments here.
+ *      Maybe use like csv or something IDK.
+ *  Weight random options based off of how many times they've been worked on.
+ *  Debug mode (switch directories in the program).
  */
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using ProjectPicker;
 
@@ -12,9 +14,19 @@ string projectFolder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "
 Directory.SetCurrentDirectory(projectFolder);
 
 const string PROJECT_DIRECTORY = "Saves";
-const string PROJECTS_FILE_PATH = $"{PROJECT_DIRECTORY}/projects_test.txt";
+const string PROJECTS_FILE_PATH = $"{PROJECT_DIRECTORY}/projects.txt";
+const string CURRENT_PROJECT_FILE_PATH = $"{PROJECT_DIRECTORY}/current_project.txt";
 
-List<string> projects = FileHandling.TryReadAllLines(PROJECTS_FILE_PATH);;
+const double FREE_TIME_THRESHOLD = 5.0;
+
+List<string> projects = FileHandling.TryReadAllLines(PROJECTS_FILE_PATH);
+// TODO convert to class instead of list
+List<string> currentProject = FileHandling.TryReadAllLines(CURRENT_PROJECT_FILE_PATH, ["", "0"]);
+
+if (currentProject[1] == "")
+{
+    currentProject[1] = "0";
+}
 
 try
 {
@@ -41,7 +53,7 @@ do
     
     try
     {
-        selectedOption = (Options)(Convert.ToInt32(response) + 1);
+        selectedOption = (Options)(Convert.ToInt32(response));
     }
     catch
     {
@@ -53,7 +65,7 @@ do
     switch (selectedOption)
     {
         case Options.ChooseProject:
-            ChooseProject();
+            ManagePicker();
             break;
         case Options.EditProjects:
             EditProjects();
@@ -75,10 +87,85 @@ do
 } while (selectedOption != Options.Exit);
 
 Exit();
+return;
 
 string ParsePascalCase(string pascalCase)
 {
     return Regex.Replace(pascalCase, "(\\B[A-Z])", " $1");
+}
+
+void ManagePicker()
+{
+    Console.WriteLine("\nLoading picker...");
+    
+    int pickerOption = -1;
+    do
+    {
+        bool isProjectActive = currentProject[0] != "";
+        bool isFreeTimeAvailable = Convert.ToDouble(currentProject[1]) >= FREE_TIME_THRESHOLD;
+
+        Console.WriteLine(isProjectActive ? $"\nCurrent Project: {currentProject[0]}" : "\nNo Active Projects");
+        Console.WriteLine($"Current Free Time Points: {currentProject[1]}/{FREE_TIME_THRESHOLD}");
+
+        List<string> actions =
+        [
+            "1. " + (isProjectActive ? "Complete Current Project" : "Choose New Project"),
+            "2. " + (isProjectActive ? "Skip Current Project" : "Complete a Project")
+        ];
+
+        if (isFreeTimeAvailable)
+        {
+            actions.Add("3. Claim Free Time");
+        }
+        
+        Console.WriteLine("\n0. Back");
+        foreach (var action in actions)
+        {
+            Console.WriteLine(action);
+        }
+        Console.Write("\nChoose an option: ");
+        string response = Console.ReadLine() ?? "";
+
+        try
+        {
+            pickerOption = Convert.ToInt32(response);
+        }
+        catch
+        {
+            // TODO allow typing in name of activity instead of number
+            Console.WriteLine("Nuh uh");
+            continue;
+        }
+
+        switch (pickerOption)
+        {
+            case 0:
+                break;
+            case 1 when !isProjectActive:
+                ChooseProject();
+                break;
+            case 1 when isProjectActive:
+            case 2 when !isProjectActive:
+                CompleteProject();
+                break;
+            case 2 when isProjectActive:
+                SkipProject();
+                break;
+            case 2 when isFreeTimeAvailable:
+            case 3 when isFreeTimeAvailable:
+                ClaimFreeTime();
+                break;
+            default:
+                Console.WriteLine();
+                Console.WriteLine("Please enter a number between 1 and 2.");
+                break;
+        }
+    } while (pickerOption != 0);
+}
+
+void TrackReward(double amountChange)
+{
+    currentProject[1] = (Convert.ToDouble(currentProject[1]) + amountChange).ToString(CultureInfo.CurrentCulture);
 }
 
 void ChooseProject()
@@ -87,7 +174,9 @@ void ChooseProject()
     if (projects.Count > 0)
     {
         string pickedProject = PickRandomProject();
-        Console.WriteLine(pickedProject);
+        currentProject[0] = pickedProject;
+        WriteAllLinesCurrentProject();
+        Console.WriteLine(currentProject[0]);
     }
     else
     {
@@ -100,6 +189,52 @@ string PickRandomProject()
 {
     return projects[rng.Next(0, projects.Count)];
 }
+
+void CompleteProject()
+{
+    TrackReward(1);
+    Console.WriteLine("\nGood job!");
+    double percentComplete = Convert.ToDouble(currentProject[1]) / FREE_TIME_THRESHOLD * 100;
+    Console.WriteLine($"Your free time progress is at {Math.Floor(percentComplete)}% ({currentProject[1]}/{FREE_TIME_THRESHOLD})");
+
+    currentProject[0] = "";
+    WriteAllLinesCurrentProject();
+}
+
+void SkipProject()
+{
+    TrackReward(-.5);
+    ChooseProject();
+}
+
+void ClaimFreeTime()
+{
+    Console.WriteLine();
+    double freeTimePoints = Convert.ToDouble(currentProject[1]);
+    
+    if (freeTimePoints - FREE_TIME_THRESHOLD < 0)
+    {
+        Console.WriteLine("You haven't worked enough!");
+        Console.WriteLine("How did you even get here?");
+        return;
+    }
+
+    freeTimePoints -= FREE_TIME_THRESHOLD;
+    currentProject[1] = freeTimePoints.ToString(CultureInfo.CurrentCulture);
+    WriteAllLinesCurrentProject();
+
+    Console.WriteLine($"You still have {freeTimePoints} free time points.");
+
+    if (freeTimePoints < FREE_TIME_THRESHOLD)
+    {
+        return;
+    }
+    
+    int remainingFreeTimeHours = (int)Math.Floor(freeTimePoints / FREE_TIME_THRESHOLD);
+    string trailingS = remainingFreeTimeHours == 1 ? "" : "s";
+    Console.WriteLine($"You can redeem {remainingFreeTimeHours} more hour{trailingS} of free time.");
+}
+
 
 void ViewAllProjects(bool orderedList = false)
 {
@@ -266,6 +401,11 @@ void DeleteProject()
     } while (projectIndex == -1);
 
     projects.RemoveAt(projectIndex);
+}
+
+void WriteAllLinesCurrentProject()
+{
+    File.WriteAllLines(CURRENT_PROJECT_FILE_PATH, currentProject);
 }
 
 void Exit()
